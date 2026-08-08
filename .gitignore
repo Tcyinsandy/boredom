@@ -1,4 +1,19 @@
+# Raw data must never enter Git (hosted externally, see README)
+data/raw/*
+!data/raw/.gitkeep
+
+# Intermediate processed files
+data/processed/
+
+# R session files
 .Rproj.user
 .Rhistory
 .RData
 .Ruserdata
+
+# renv library (restored via renv.lock)
+renv/library/
+renv/staging/
+
+# macOS
+.DS_Store
