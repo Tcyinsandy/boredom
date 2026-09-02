@@ -1,0 +1,17 @@
+col_index,standard_name,match_keyword,note
+8,subject_id,Versuchspersonencode,
+9,age,Wie alt bist du,Years
+10,gender,Geschlecht,German labels
+11,weight_kg,Gewicht in kg,Kilograms
+12,height_cm,in cm an,Centimetres
+33,condition_order,randomisation order,Maps A/B labels to HB/LB
+34,effort_A_baseline,Baseline [Anstrengung?][rating],"Suffix is [rating] not []; no 'A' in the label"
+37,effort_A_1,A_1 [Anstrengung?],Rated after block 1
+41,effort_A_2,A_2 [Anstrengung?],Rated after block 2
+45,effort_A_3,A_3 [Anstrengung?],Rated after block 3
+49,effort_A_4,A_4 [Anstrengung?],Rated after block 4
+71,effort_B_baseline,B Baseline [Anstrengung?],
+74,effort_B_1,B_1 [Anstrengung?],Rated after block 1
+78,effort_B_2,B_2 [Anstrengung?],Rated after block 2
+82,effort_B_3,B_3 [Anstrengung?],Rated after block 3
+86,effort_B_4,B_4 [Anstrengung?],Rated after block 4

@@ -1,0 +1,17 @@
+source_name,standard_name,note
+VP,subject_id,Participant code; may mismatch folder name in balance data
+DEMOage,age,Years
+DEMOgender[DEMOgender],gender,German labels (maennlich/weiblich/divers)
+DEMOweight,weight_kg,Kilograms
+DEMOheight,height_cm,Centimetres
+Counterbalance[order],condition_order,Maps A/B labels to HB/LB (e.g. LB_HB)
+CUAbas[SQ001_SQ004],effort_A_baseline,Baseline uses generic SQ codes not named items
+CUA1[effort_SQ001],effort_A_1,Rated after block 1
+CUA2[effort_SQ001],effort_A_2,Rated after block 2
+CUA3[effort_SQ001],effort_A_3,Rated after block 3
+CUApos[effort_SQ001],effort_A_4,"2024 names this 'pos'; confirmed to correspond to block 4 in 2026"
+CUBbas[effort_SQ001],effort_B_baseline,
+CUB1[effort_SQ001],effort_B_1,Rated after block 1
+CUB2[effort_SQ001],effort_B_2,Rated after block 2
+CUB3[effort_SQ001],effort_B_3,Rated after block 3
+CUBpos[effort_SQ001],effort_B_4,"2024 names this 'pos'; confirmed to correspond to block 4 in 2026"

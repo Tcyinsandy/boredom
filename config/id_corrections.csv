@@ -1,0 +1,3 @@
+year,source,as_recorded,corrected,note
+2026,balance,DO11UB30,DO11ÜB30,"Umlaut lost in balance output; edit distance 1 to survey ID, all other characters identical"
+2026,balance,DI16UB31,DI16ÜB31,"Umlaut lost in balance output; edit distance 1 to survey ID, all other characters identical"
