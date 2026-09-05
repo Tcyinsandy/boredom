@@ -61,6 +61,21 @@ apply_id_corrections <- function(ids, src, yr) {
   map <- id_corrections |>
     dplyr::filter(source == src, year == yr)
 
+  if (nrow(map) == 0) return(ids)
+
+  # Each declared correction must match exactly one recorded ID.
+  # A truncated code is short enough to match several rows, which
+  # would silently merge two participants, so this is checked
+  # rather than assumed.
+  hits <- vapply(map$as_recorded, function(a) sum(ids == a, na.rm = TRUE),
+                 integer(1))
+  if (any(hits != 1)) {
+    stop("ID correction did not match exactly one record for ",
+         src, " ", yr, ": ",
+         paste0(map$as_recorded[hits != 1], " (matched ", hits[hits != 1], ")",
+                collapse = "; "))
+  }
+
   idx <- match(ids, map$as_recorded)
   ifelse(is.na(idx), ids, map$corrected[idx])
 }
@@ -113,10 +128,16 @@ apply_codebook_2026 <- function(df, cb) {
 }
 
 survey_2024_std <- apply_codebook_2024(survey_2024, codebook_2024) |>
-  dplyr::mutate(year = 2024, subject_id = normalise_id(subject_id))
+  dplyr::mutate(
+    year       = 2024,
+    subject_id = apply_id_corrections(normalise_id(subject_id), "survey", 2024)
+  )
 
 survey_2026_std <- apply_codebook_2026(survey_2026_0713, codebook_2026) |>
-  dplyr::mutate(year = 2026, subject_id = normalise_id(subject_id))
+  dplyr::mutate(
+    year       = 2026,
+    subject_id = apply_id_corrections(normalise_id(subject_id), "survey", 2026)
+  )
 
 # -------------------------------------------------------------
 # 3. Duplicate export check for 2026
@@ -124,7 +145,9 @@ survey_2026_std <- apply_codebook_2026(survey_2026_0713, codebook_2026) |>
 # this verifies it really is a superset before discarding the
 # earlier one.
 # -------------------------------------------------------------
-ids_0702 <- normalise_id(survey_2026_0702[[8]])
+ids_0702 <- apply_id_corrections(
+  normalise_id(survey_2026_0702[[8]]), "survey", 2026
+)
 ids_0713 <- survey_2026_std$subject_id
 
 only_in_0702 <- setdiff(ids_0702, ids_0713)

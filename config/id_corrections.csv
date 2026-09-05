@@ -1,3 +1,4 @@
 year,source,as_recorded,corrected,note
 2026,balance,DO11UB30,DO11ÜB30,"Umlaut lost in balance output; edit distance 1 to survey ID, all other characters identical"
 2026,balance,DI16UB31,DI16ÜB31,"Umlaut lost in balance output; edit distance 1 to survey ID, all other characters identical"
+2026,survey,AN,AN07IE11,"Participant code truncated at data entry; identified by submission order (neighbours DO11ÜB30 and AN06AN18 match balance output) and by condition_order HB_LB matching folder labels sAN07IE11_A_HB / sAN07IE11_B_LB"
