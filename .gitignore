@@ -17,3 +17,6 @@ renv/staging/
 
 # macOS
 .DS_Store
+
+# for myself
+project_summary.md
