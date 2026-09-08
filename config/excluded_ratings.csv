@@ -1,0 +1,3 @@
+year,subject_id,condition,reason
+2026,KA14RE15,LB,"LimeSurvey failure during session; ratings recorded as placeholder 99 (already removed by range validation, listed here for completeness)"
+2026,CA04TU11,LB,"LimeSurvey failure during session; ratings reconstructed from memory after the fact and therefore not valid momentary self-reports"

@@ -56,15 +56,73 @@ effort_blocks <- effort_blocks |>
   )
 
 # -------------------------------------------------------------
+# 1c. Ratings invalidated by a documented session failure
+# The session log records two participants for whom the survey
+# platform failed mid-session. For KA14RE15 the LB ratings were
+# stored as the placeholder 99 (already caught above by the range
+# check). For CA04TU11 the LB ratings were reconstructed from
+# memory after the session; they fall inside the valid range and
+# no automatic check can detect them. A momentary self-report
+# reconstructed after the fact does not measure the same thing as
+# one given in the moment, so these ratings are set to missing.
+# Affected condition-participant pairs are declared in
+# config/excluded_ratings.csv rather than hard-coded.
+# -------------------------------------------------------------
+excluded_ratings <- readr::read_csv(
+  file.path(PATH_CONFIG, "excluded_ratings.csv"), show_col_types = FALSE
+)
+
+# Every declared exclusion must match at least one rating, so that
+# a typo or a changed ID fails loudly instead of silently doing
+# nothing.
+excl_hits <- purrr::pmap_int(
+  list(excluded_ratings$year,
+       excluded_ratings$subject_id,
+       excluded_ratings$condition),
+  function(y, s, cond) {
+    sum(effort_blocks$year == y &
+        effort_blocks$subject_id == s &
+        effort_blocks$condition == cond, na.rm = TRUE)
+  }
+)
+if (any(excl_hits == 0)) {
+  stop("Declared rating exclusion matched no records: ",
+       paste0(excluded_ratings$subject_id[excl_hits == 0], " (",
+              excluded_ratings$condition[excl_hits == 0], ")",
+              collapse = "; "))
+}
+
+reconstructed <- effort_blocks |>
+  dplyr::semi_join(excluded_ratings,
+                   by = c("year", "subject_id", "condition")) |>
+  dplyr::filter(!is.na(effort))
+
+# Keep a copy with the reconstructed ratings intact, so the
+# sensitivity analysis can quantify what this exclusion changed.
+effort_blocks_kept <- effort_blocks
+
+effort_blocks <- effort_blocks |>
+  dplyr::mutate(
+    effort = dplyr::if_else(
+      paste(year, subject_id, condition) %in%
+        paste(excluded_ratings$year, excluded_ratings$subject_id,
+              excluded_ratings$condition),
+      NA_real_, effort
+    )
+  )
+
+# -------------------------------------------------------------
 # 2. Sway outcome
 # rms_total is the primary outcome: it is the most direct
 # operationalisation of body sway, combining the periodic and
-# random components of centre-of-mass deviation.
-# RemnantPower is carried along for an exploratory analysis of
-# where any effect might sit; it captures non-periodic sway
-# that is not driven by external stimuli, which is the
-# component most plausibly linked to effort in a visually
-# static environment.
+# random components of centre-of-mass deviation. Because the
+# research question concerns effort rather than visual
+# processing, an outcome that aggregates over both components is
+# preferred to one that isolates the response to the visual
+# stimulus. RemnantPower is carried along for an exploratory
+# analysis of where any effect might sit; it captures the
+# non-periodic sway that is not driven by the moving visual
+# scene.
 # -------------------------------------------------------------
 sway <- balance_long |>
   dplyr::filter(parameter %in% c("rms_total", "RemnantPower")) |>
@@ -97,11 +155,13 @@ analysis_data <- paired |>
   )
 
 attrition <- tibble::tibble(
-  step = c("Effort ratings for blocks 1-4",
-           "Ratings outside the 0-10 scale, set to missing",
+  step = c("Effort ratings for blocks 1–4",
+           "Ratings outside the 0–10 scale, set to missing",
+           "Ratings reconstructed after the session, set to missing",
            "Matched to a sway measurement",
            "Both effort and rms_total present"),
   n    = c(nrow(effort_blocks), nrow(out_of_range),
+           nrow(reconstructed),
            n_paired, nrow(analysis_data))
 )
 
@@ -162,13 +222,15 @@ m_exploratory <- lmerTest::lmer(
 
 # -------------------------------------------------------------
 # 5b. Sensitivity analyses
-# The residual distribution of M1 is right-skewed with a
-# maximum standardised residual near 10. Inspection shows the
-# largest residuals cluster in a single participant whose sway
-# values are several times the sample median, rather than being
-# scattered across the data. Three checks are therefore run to
-# establish whether the null result depends on distributional
-# assumptions or on individual participants.
+# The residual distribution of M1 is right-skewed with a maximum
+# standardised residual near 10. The largest residuals do not
+# scatter across the sample: the ten largest fall on four
+# participants, six of them on one person whose sway values are
+# several times the sample median. Checks (a) to (c) therefore
+# ask whether the null result depends on distributional
+# assumptions or on individual participants. Check (d) asks a
+# different question: what the exclusion in section 1c, which
+# rests on a judgement rather than on the data, changed.
 # -------------------------------------------------------------
 
 # (a) Log transform. RMS values are bounded below at zero and
@@ -206,6 +268,32 @@ m1_no_extreme_subj <- lmerTest::lmer(
   data = data_no_extreme_subj
 )
 
+# (d) Retain the ratings that were reconstructed after the
+# session. The exclusion in 1c rests on a judgement about
+# measurement validity rather than on the data, so the effect of
+# that judgement is reported rather than assumed to be negligible.
+# The pipeline below mirrors section 3 exactly; only the input
+# differs.
+data_kept <- dplyr::inner_join(
+  effort_blocks_kept, sway,
+  by = c("year", "subject_id", "condition", "trial")
+) |>
+  dplyr::left_join(
+    effort_baseline,
+    by = c("year", "subject_id", "condition")
+  ) |>
+  dplyr::filter(!is.na(effort), !is.na(rms_total)) |>
+  dplyr::mutate(
+    subject_id = factor(subject_id),
+    condition  = factor(condition, levels = c("LB", "HB")),
+    year       = factor(year)
+  )
+
+m1_kept <- lmerTest::lmer(
+  rms_total ~ effort + (1 | subject_id),
+  data = data_kept
+)
+
 # Collect the effort estimate from each specification so the
 # report can state plainly whether the conclusion is stable.
 extract_effort <- function(model, label, data) {
@@ -228,7 +316,8 @@ sensitivity <- dplyr::bind_rows(
   extract_effort(m1_no_outliers, "Outlying observations removed",
                  data_no_outliers),
   extract_effort(m1_no_extreme_subj, "Outlying participants removed",
-                 data_no_extreme_subj)
+                 data_no_extreme_subj),
+  extract_effort(m1_kept, "Reconstructed ratings retained", data_kept)
 )
 
 # -------------------------------------------------------------
@@ -240,7 +329,8 @@ saveRDS(descriptives,         file.path(PATH_PROCESSED, "descriptives.rds"))
 saveRDS(descriptives_by_cell, file.path(PATH_PROCESSED, "descriptives_by_cell.rds"))
 saveRDS(list(m1 = m1, m2 = m2, exploratory = m_exploratory,
              m1_log = m1_log, m1_no_outliers = m1_no_outliers,
-             m1_no_extreme_subj = m1_no_extreme_subj),
+             m1_no_extreme_subj = m1_no_extreme_subj,
+             m1_kept = m1_kept),
         file.path(PATH_PROCESSED, "models.rds"))
 saveRDS(sensitivity, file.path(PATH_PROCESSED, "sensitivity.rds"))
 
