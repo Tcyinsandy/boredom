@@ -140,6 +140,23 @@ survey_2026_std <- apply_codebook_2026(survey_2026_0713, codebook_2026) |>
   )
 
 # -------------------------------------------------------------
+# 2b. Participant-level demographics
+# Age, gender, height and weight are one value per participant,
+# so they are stored separately from the long-format ratings
+# rather than repeated across every block. Both codebooks map
+# these four fields, so the table covers both years.
+# -------------------------------------------------------------
+demographics <- dplyr::bind_rows(
+  survey_2024_std |>
+    dplyr::select(year, subject_id, age, gender, height_cm, weight_kg),
+  survey_2026_std |>
+    dplyr::select(year, subject_id, age, gender, height_cm, weight_kg)
+) |>
+  dplyr::distinct(year, subject_id, .keep_all = TRUE)
+
+saveRDS(demographics, file.path(PATH_PROCESSED, "demographics.rds"))
+
+# -------------------------------------------------------------
 # 3. Duplicate export check for 2026
 # Two exports of the same survey exist. The later one is used;
 # this verifies it really is a superset before discarding the

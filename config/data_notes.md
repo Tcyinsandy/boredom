@@ -74,3 +74,39 @@ Unlike the two umlaut corrections, which are unambiguous at the string
 level, this correction rests on indirect evidence and is documented as
 such. The participant contributes 8 observations; the analysis sample
 is 41 participants and 304 observations.
+
+## Sessions with a mid-session survey failure (2026)
+The session log (Randomization_Order) records two sessions on
+26.05.2026 in which the LimeSurvey platform failed partway
+through the LB condition and the experimenters attempted to
+reconstruct the ratings from memory.
+
+KA14RE15. All five LB ratings, including the baseline, were
+stored as 99. A single mistyped 9 would not repeat five times, so
+99 is a placeholder for ratings that were never recorded. The
+range validation in 03_subset_analysis.R sets these to missing.
+
+CA04TU11. The LB ratings fall inside the valid 0-10 range and no
+automatic check can detect them, but the session log records the
+same failure and the same reconstruction attempt. A momentary
+self-report reconstructed after the session does not measure the
+same construct as one given in the moment, which matters here
+because effort is the predictor. All four LB block ratings are
+therefore set to missing.
+
+The note reads "LimeSurvey failed in LB second to last section",
+which taken literally would point to a single block. The parallel
+case decides the reading: the identical note for KA14RE15
+accompanies the loss of the entire LB condition, baseline
+included. The failure therefore cost the whole response rather
+than one field, and the whole condition is treated as invalid in
+both cases.
+
+Both are declared in config/excluded_ratings.csv. Every declared
+exclusion must match at least one rating or the script stops, so
+a typo fails loudly instead of silently doing nothing. Because
+the decision rests on a judgement about measurement validity
+rather than on the data, sensitivity check (d) refits the primary
+model with the reconstructed ratings retained: the estimate moves
+from 0.0311 to 0.0319 and p from .252 to .236, so the exclusion
+does not drive the result.

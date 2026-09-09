@@ -15,6 +15,7 @@ descriptives  <- readRDS(file.path(PATH_PROCESSED, "descriptives.rds"))
 desc_by_cell  <- readRDS(file.path(PATH_PROCESSED, "descriptives_by_cell.rds"))
 attrition     <- readRDS(file.path(PATH_PROCESSED, "attrition.rds"))
 models        <- readRDS(file.path(PATH_PROCESSED, "models.rds"))
+demographics  <- readRDS(file.path(PATH_PROCESSED, "demographics.rds"))
 
 dir.create(PATH_OUT, showWarnings = FALSE, recursive = TRUE)
 PATH_EXPLORATORY <- file.path(PATH_OUT, "exploratory")
@@ -132,6 +133,41 @@ readr::write_csv(attrition,
                  file.path(PATH_OUT, "table_05_attrition.csv"))
 
 # -------------------------------------------------------------
+# Table 6-7. Demographics of the analysed sample
+# Restricted to the participants who contribute at least one
+# observation to the analysis, so the table describes the sample
+# the models were actually fitted to.
+# -------------------------------------------------------------
+analysed_ids <- analysis_data |>
+  dplyr::distinct(year, subject_id) |>
+  dplyr::mutate(year = as.numeric(as.character(year)))
+
+demo_analysed <- demographics |>
+  dplyr::semi_join(analysed_ids, by = c("year", "subject_id"))
+
+demographics_summary <- demo_analysed |>
+  dplyr::group_by(year) |>
+  dplyr::summarise(
+    n           = dplyr::n(),
+    age_mean    = mean(age, na.rm = TRUE),
+    age_sd      = sd(age, na.rm = TRUE),
+    age_min     = min(age, na.rm = TRUE),
+    age_max     = max(age, na.rm = TRUE),
+    height_mean = mean(height_cm, na.rm = TRUE),
+    weight_mean = mean(weight_kg, na.rm = TRUE),
+    .groups     = "drop"
+  )
+
+gender_counts <- demo_analysed |>
+  dplyr::count(year, gender)
+
+readr::write_csv(demographics_summary,
+                 file.path(PATH_OUT, "table_06_demographics.csv"))
+readr::write_csv(gender_counts,
+                 file.path(PATH_OUT, "table_07_gender.csv"))
+
+
+# -------------------------------------------------------------
 # Exploratory, not reported: sway by boredom condition
 # Kept out of the report because the research question concerns
 # effort rather than the boredom manipulation.
@@ -156,6 +192,6 @@ message(
   "Figures and tables written to ", PATH_OUT, "\n",
   "  figure_01_effort_sway.png\n",
   "  figure_02_sensitivity.png\n",
-  "  table_01 to table_05 (.csv)\n",
+  "  table_01 to table_07 (.csv)\n",
   "  exploratory/sway_by_condition.png"
 )
