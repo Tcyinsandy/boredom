@@ -40,30 +40,23 @@ effort_grid <- data.frame(
   effort = seq(min(analysis_data$effort), max(analysis_data$effort),
                length.out = 100)
 )
-effort_grid$rms_total <- predict(m1, newdata = effort_grid, re.form = NA)
+effort_grid$rms_ap <- predict(m1, newdata = effort_grid, re.form = NA)
 
-fig1 <- ggplot(analysis_data, aes(x = effort, y = rms_total)) +
+fig1 <- ggplot(analysis_data, aes(x = effort, y = rms_ap)) +
   geom_point(alpha = 0.35, size = 1.6, colour = "grey30") +
   geom_smooth(aes(group = subject_id), method = "lm", se = FALSE,
               linewidth = 0.3, colour = "grey65", formula = y ~ x) +
   geom_line(data = effort_grid, linewidth = 1.1, colour = "#1f4e79") +
     scale_x_continuous(breaks = seq(0, 10, by = 2), limits = c(-0.5, 10.5)) +
-  labs(
-    title   = "Self-reported effort and total body sway",
-    x       = "Effort rating (0-10)",
-    y       = expression("Total RMS sway deviation"),
-    caption = paste0(
-      "Each point is one block from one participant (n = ",
-      nrow(analysis_data), " observations from ",
-      dplyr::n_distinct(analysis_data$subject_id), " participants).\n",
-      "Thin grey lines: within-participant linear fits. ",
-      "Heavy line: fixed effect from the mixed model."
-    )
+    labs(
+    title = NULL,
+    x     = "Effort rating (0-10)",
+    y     = "AP sway velocity (deg/s)"
   ) +
   theme_paper
 
 ggsave(file.path(PATH_OUT, "figure_01_effort_sway.png"), fig1,
-       width = 6.5, height = 4.5, dpi = 300)
+       width = 6.5, height = 4.0, dpi = 300)
 
 # -------------------------------------------------------------
 # Figure 2. Sensitivity of the effort estimate
@@ -82,19 +75,15 @@ fig2 <- ggplot(sens_plot, aes(x = estimate, y = specification)) +
     geom_errorbar(aes(xmin = ci_low, xmax = ci_high),
                 orientation = "y", width = 0.18, colour = "grey30") +
   geom_point(size = 2.4, colour = "#1f4e79") +
-  labs(
-    title   = "Effort coefficient across model specifications",
-    x       = "Estimated change in total RMS sway per effort point",
-    y       = NULL,
-    caption = paste0(
-      "Points are point estimates, bars are 95% confidence intervals.\n",
-      "The dashed line marks no association."
-    )
+    labs(
+    title = NULL,
+    x     = "Change in AP sway velocity per effort point (deg/s)",
+    y     = NULL
   ) +
   theme_paper
 
 ggsave(file.path(PATH_OUT, "figure_02_sensitivity.png"), fig2,
-       width = 6.5, height = 3.5, dpi = 300)
+       width = 6.5, height = 3.0, dpi = 300)
 
 # -------------------------------------------------------------
 # Table 1. Primary model coefficients
@@ -123,7 +112,15 @@ readr::write_csv(table_models,
 # -------------------------------------------------------------
 # Supporting tables
 # -------------------------------------------------------------
-readr::write_csv(sensitivity,
+sensitivity_rounded <- sensitivity |>
+  dplyr::mutate(
+    estimate  = round(estimate, 3),
+    std_error = round(std_error, 3),
+    t_value   = round(t_value, 2),
+    p_value   = round(p_value, 3)
+  )
+
+readr::write_csv(sensitivity_rounded,
                  file.path(PATH_OUT, "table_02_sensitivity.csv"))
 readr::write_csv(desc_by_cell,
                  file.path(PATH_OUT, "table_03_descriptives_by_cell.csv"))
@@ -133,10 +130,13 @@ readr::write_csv(attrition,
                  file.path(PATH_OUT, "table_05_attrition.csv"))
 
 # -------------------------------------------------------------
-# Table 6-7. Demographics of the analysed sample
+# Table 6. Demographics of the analysed sample
 # Restricted to the participants who contribute at least one
 # observation to the analysis, so the table describes the sample
-# the models were actually fitted to.
+# the models were actually fitted to. Age, height and weight are
+# self-reported in the pre-session questionnaire. The counts are
+# reshaped into one row per variable and one column per wave, so
+# the table can be typeset directly.
 # -------------------------------------------------------------
 analysed_ids <- analysis_data |>
   dplyr::distinct(year, subject_id) |>
@@ -145,27 +145,39 @@ analysed_ids <- analysis_data |>
 demo_analysed <- demographics |>
   dplyr::semi_join(analysed_ids, by = c("year", "subject_id"))
 
-demographics_summary <- demo_analysed |>
+demo_by_year <- demo_analysed |>
   dplyr::group_by(year) |>
   dplyr::summarise(
-    n           = dplyr::n(),
-    age_mean    = mean(age, na.rm = TRUE),
-    age_sd      = sd(age, na.rm = TRUE),
-    age_min     = min(age, na.rm = TRUE),
-    age_max     = max(age, na.rm = TRUE),
-    height_mean = mean(height_cm, na.rm = TRUE),
-    weight_mean = mean(weight_kg, na.rm = TRUE),
-    .groups     = "drop"
+    `n`                  = as.character(dplyr::n()),
+    `Age, M (SD)`        = sprintf("%.1f (%.1f)", mean(age, na.rm = TRUE),
+                                                  sd(age, na.rm = TRUE)),
+    `Age, range`         = sprintf("%d–%d", min(age, na.rm = TRUE),
+                                            max(age, na.rm = TRUE)),
+    `Male / female`      = sprintf("%d / %d", sum(gender == "männlich", na.rm = TRUE),
+                                              sum(gender == "weiblich", na.rm = TRUE)),
+    `Height in cm, M (SD)` = sprintf("%.1f (%.1f)", mean(height_cm, na.rm = TRUE),
+                                                    sd(height_cm, na.rm = TRUE)),
+    `Weight in kg, M (SD)` = sprintf("%.1f (%.1f)", mean(weight_kg, na.rm = TRUE),
+                                                    sd(weight_kg, na.rm = TRUE)),
+    .groups = "drop"
   )
 
-gender_counts <- demo_analysed |>
-  dplyr::count(year, gender)
+# Any gender label other than the two expected ones would be
+# silently dropped by the counts above, so this is checked.
+unexpected_gender <- setdiff(unique(demo_analysed$gender),
+                             c("männlich", "weiblich", NA))
+if (length(unexpected_gender) > 0) {
+  stop("Unexpected gender label(s) in the analysed sample: ",
+       paste(unexpected_gender, collapse = ", "))
+}
 
-readr::write_csv(demographics_summary,
+demographics_table <- demo_by_year |>
+  tidyr::pivot_longer(-year, names_to = "Variable", values_to = "value") |>
+  tidyr::pivot_wider(names_from = year, values_from = value,
+                     names_prefix = "Wave ")
+
+readr::write_csv(demographics_table,
                  file.path(PATH_OUT, "table_06_demographics.csv"))
-readr::write_csv(gender_counts,
-                 file.path(PATH_OUT, "table_07_gender.csv"))
-
 
 # -------------------------------------------------------------
 # Exploratory, not reported: sway by boredom condition
@@ -173,7 +185,7 @@ readr::write_csv(gender_counts,
 # effort rather than the boredom manipulation.
 # -------------------------------------------------------------
 fig_explore <- ggplot(analysis_data,
-                      aes(x = condition, y = rms_total, fill = condition)) +
+                      aes(x = condition, y = rms_ap, fill = condition)) +
   geom_boxplot(width = 0.5, outlier.alpha = 0.4, alpha = 0.7) +
   facet_wrap(~ year) +
   scale_fill_manual(values = c(LB = "#a6c8e0", HB = "#1f4e79"),
@@ -192,6 +204,6 @@ message(
   "Figures and tables written to ", PATH_OUT, "\n",
   "  figure_01_effort_sway.png\n",
   "  figure_02_sensitivity.png\n",
-  "  table_01 to table_07 (.csv)\n",
+  "  table_01 to table_06 (.csv)\n",
   "  exploratory/sway_by_condition.png"
 )

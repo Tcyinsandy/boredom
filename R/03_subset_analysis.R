@@ -113,19 +113,18 @@ effort_blocks <- effort_blocks |>
 
 # -------------------------------------------------------------
 # 2. Sway outcome
-# rms_total is the primary outcome: it is the most direct
-# operationalisation of body sway, combining the periodic and
-# random components of centre-of-mass deviation. Because the
-# research question concerns effort rather than visual
-# processing, an outcome that aggregates over both components is
-# preferred to one that isolates the response to the visual
-# stimulus. RemnantPower is carried along for an exploratory
-# analysis of where any effect might sit; it captures the
-# non-periodic sway that is not driven by the moving visual
-# scene.
+# rms_ap is the primary outcome: the root mean square of the
+# anterior-posterior centre-of-mass velocity over the 210 s
+# recording. The AP axis is the axis the paradigm is built
+# around, since the visual stimulus moves in the AP direction
+# and the frequency-domain analysis provided with the data is
+# computed from the AP signal alone. RemnantPower is carried
+# along for an exploratory analysis of where any effect might
+# sit; it captures the non-periodic sway that is not driven by
+# the moving visual scene.
 # -------------------------------------------------------------
 sway <- balance_long |>
-  dplyr::filter(parameter %in% c("rms_total", "RemnantPower")) |>
+  dplyr::filter(parameter %in% c("rms_ap", "RemnantPower")) |>
   tidyr::pivot_wider(
     id_cols     = c(year, subject_id, condition, trial),
     names_from  = parameter,
@@ -147,7 +146,7 @@ paired <- dplyr::inner_join(
 n_paired <- nrow(paired)
 
 analysis_data <- paired |>
-  dplyr::filter(!is.na(effort), !is.na(rms_total)) |>
+  dplyr::filter(!is.na(effort), !is.na(rms_ap)) |>
   dplyr::mutate(
     subject_id = factor(subject_id),
     condition  = factor(condition, levels = c("LB", "HB")),
@@ -159,7 +158,7 @@ attrition <- tibble::tibble(
            "Ratings outside the 0–10 scale, set to missing",
            "Ratings reconstructed after the session, set to missing",
            "Matched to a sway measurement",
-           "Both effort and rms_total present"),
+           "Both effort and sway measurement present"),
   n    = c(nrow(effort_blocks), nrow(out_of_range),
            nrow(reconstructed),
            n_paired, nrow(analysis_data))
@@ -176,8 +175,8 @@ descriptives <- analysis_data |>
     effort_sd     = sd(effort),
     effort_min    = min(effort),
     effort_max    = max(effort),
-    rms_mean      = mean(rms_total),
-    rms_sd        = sd(rms_total)
+    rms_mean      = mean(rms_ap),
+    rms_sd        = sd(rms_ap)
   )
 
 descriptives_by_cell <- analysis_data |>
@@ -186,8 +185,8 @@ descriptives_by_cell <- analysis_data |>
     n           = dplyr::n(),
     effort_mean = mean(effort),
     effort_sd   = sd(effort),
-    rms_mean    = mean(rms_total),
-    rms_sd      = sd(rms_total),
+    rms_mean    = mean(rms_ap),
+    rms_sd      = sd(rms_ap),
     .groups     = "drop"
   )
 
@@ -204,12 +203,12 @@ descriptives_by_cell <- analysis_data |>
 # constant.
 # -------------------------------------------------------------
 m1 <- lmerTest::lmer(
-  rms_total ~ effort + (1 | subject_id),
+  rms_ap ~ effort + (1 | subject_id),
   data = analysis_data
 )
 
 m2 <- lmerTest::lmer(
-  rms_total ~ effort + condition + trial + year + (1 | subject_id),
+  rms_ap ~ effort + condition + trial + year + (1 | subject_id),
   data = analysis_data
 )
 
@@ -236,19 +235,19 @@ m_exploratory <- lmerTest::lmer(
 # (a) Log transform. RMS values are bounded below at zero and
 # right-skewed, so a log scale is the natural one for them.
 m1_log <- lmerTest::lmer(
-  log(rms_total) ~ effort + (1 | subject_id),
+  log(rms_ap) ~ effort + (1 | subject_id),
   data = analysis_data
 )
 
 # (b) Exclude observations more than 3 SD above the mean.
-sd_threshold <- mean(analysis_data$rms_total) +
-  3 * sd(analysis_data$rms_total)
+sd_threshold <- mean(analysis_data$rms_ap) +
+  3 * sd(analysis_data$rms_ap)
 
 data_no_outliers <- analysis_data |>
-  dplyr::filter(rms_total <= sd_threshold)
+  dplyr::filter(rms_ap <= sd_threshold)
 
 m1_no_outliers <- lmerTest::lmer(
-  rms_total ~ effort + (1 | subject_id),
+  rms_ap ~ effort + (1 | subject_id),
   data = data_no_outliers
 )
 
@@ -256,7 +255,7 @@ m1_no_outliers <- lmerTest::lmer(
 # since the largest residuals were concentrated in one person
 # rather than spread across the sample.
 extreme_subjects <- analysis_data |>
-  dplyr::filter(rms_total > sd_threshold) |>
+  dplyr::filter(rms_ap > sd_threshold) |>
   dplyr::pull(subject_id) |>
   unique()
 
@@ -264,7 +263,7 @@ data_no_extreme_subj <- analysis_data |>
   dplyr::filter(!subject_id %in% extreme_subjects)
 
 m1_no_extreme_subj <- lmerTest::lmer(
-  rms_total ~ effort + (1 | subject_id),
+  rms_ap ~ effort + (1 | subject_id),
   data = data_no_extreme_subj
 )
 
@@ -282,7 +281,7 @@ data_kept <- dplyr::inner_join(
     effort_baseline,
     by = c("year", "subject_id", "condition")
   ) |>
-  dplyr::filter(!is.na(effort), !is.na(rms_total)) |>
+  dplyr::filter(!is.na(effort), !is.na(rms_ap)) |>
   dplyr::mutate(
     subject_id = factor(subject_id),
     condition  = factor(condition, levels = c("LB", "HB")),
@@ -290,7 +289,7 @@ data_kept <- dplyr::inner_join(
   )
 
 m1_kept <- lmerTest::lmer(
-  rms_total ~ effort + (1 | subject_id),
+  rms_ap ~ effort + (1 | subject_id),
   data = data_kept
 )
 
